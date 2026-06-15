@@ -1,6 +1,7 @@
+"$schema" = "./node_modules/wrangler/config-schema.json"
 name = "nzill"
 main = "src/index.ts"
-compatibility_date = "2026-02-24"
+compatibility_date = "2026-06-16"
 compatibility_flags = ["nodejs_compat"]
 
 [observability.logs]
@@ -18,6 +19,9 @@ COURTS = "NZSC,NZCA,NZHC"
 
 [triggers]
 crons = ["0 2 * * *"]
+
+[browser]
+binding = "BROWSER"
 
 [[workflows]]
 name = "orchestrator"

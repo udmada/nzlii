@@ -6,15 +6,6 @@ import { markYearDone } from "../lib/kv.ts";
 import { parseCaseLinks } from "../lib/parse.ts";
 import type { Env, QueueMessage } from "../types.ts";
 
-const FETCH_TIMEOUT_MS = 20_000;
-
-const HEADERS = {
-  "User-Agent":
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
-  "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-  "Accept-Language": "en-NZ,en;q=0.9",
-} as const;
-
 type CourtScrapeParams = { readonly court: string; readonly year: number };
 
 export class CourtScrapeWorkflow extends WorkflowEntrypoint<Env, CourtScrapeParams> {
@@ -25,11 +16,17 @@ export class CourtScrapeWorkflow extends WorkflowEntrypoint<Env, CourtScrapePara
     const viewdocBase = base.replace("/nz/cases/", "/cgi-bin/viewdoc/nz/cases/");
 
     const cases = await step.do("fetch-index", async () => {
-      const signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
-      const res = await fetch(indexUrl, { headers: HEADERS, signal });
-      if (res.status === 404) return [];
-      if (!res.ok) throw new Error(`HTTP ${res.status} fetching index for ${court}/${year}`);
-      return parseCaseLinks(await res.text(), viewdocBase);
+      // Use Cloudflare Browser Run quickAction to bypass anti-bot protection on nzlii.org.
+      const response = await this.env.BROWSER.quickAction("content", {
+        url: indexUrl,
+        gotoOptions: { waitUntil: "domcontentloaded" },
+      });
+      if (!response.ok) {
+        console.warn(`Browser Run quickAction error: ${JSON.stringify(await response.text())}`);
+        return [];
+      }
+      const html = await response.text();
+      return parseCaseLinks(html, viewdocBase);
     });
 
     if (cases.length === 0) return;

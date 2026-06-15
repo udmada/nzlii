@@ -1,4 +1,5 @@
 import type {
+  BrowserRun,
   D1Database,
   DurableObjectNamespace,
   KVNamespace,
@@ -105,6 +106,7 @@ export interface Env {
   readonly KV: KVNamespace;
   readonly R2: R2Bucket;
   readonly DB: D1Database;
+  readonly BROWSER: BrowserRun;
   readonly COURTS: string;
 }
 
