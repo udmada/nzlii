@@ -1,12 +1,12 @@
 // convert from https://github.com/jdx/mise-action#example-workflow
 
-module jdx.`mise-action`.v3.MiseAction
+module jdx.`mise-action`.v4.MiseAction
 
 extends "@com.github.actions/AbstractTypedStep.pkl"
 
 fixed action: "jdx/mise-action"
 
-fixed version: "v3"
+fixed version: "v4"
 
 with: With
 
@@ -36,6 +36,17 @@ class With {
   /// Arguments to pass to `mise install` such as "bun" to only install bun
   install_args: (String | Boolean | Number)?
 
+  /// if true, will run `mise bootstrap` instead of `mise install`
+  ///
+  /// Default if unspecified: `"false"`
+  bootstrap: (String | Boolean | Number)?
+
+  /// Comma-separated bootstrap parts to skip, such as "tools,task". Passed as `mise bootstrap --skip`.
+  bootstrap_skip: (String | Boolean | Number)?
+
+  /// Additional arguments to pass to `mise bootstrap`.
+  bootstrap_args: (String | Boolean | Number)?
+
   /// deprecated
   install_dir: (String | Boolean | Number)?
 
@@ -51,7 +62,7 @@ class With {
 
   /// The prefix key to use for the cache, change this to invalidate the cache
   ///
-  /// Default if unspecified: `"mise-v0"`
+  /// Default if unspecified: `"mise-v1"`
   cache_key_prefix: (String | Boolean | Number)?
 
   /// Override the complete cache key (ignores all other cache key options).
@@ -98,4 +109,13 @@ class With {
   ///
   /// Default if unspecified: `"true"`
   env: (String | Boolean | Number)?
+
+  /// [experimental] Opt in to the mise-wings asset cache for this invocation.
+  /// When `true`, exports `MISE_WINGS_ENABLED=1` so tool-install URLs route through
+  /// the per-org wings cache; auth is automatic via the runner's GitHub OIDC identity.
+  /// Requires `permissions: id-token: write` (else mise falls through to direct fetches)
+  /// and an active mise-wings subscription.
+  ///
+  /// Default if unspecified: `"false"`
+  wings_enabled: (String | Boolean | Number)?
 }
