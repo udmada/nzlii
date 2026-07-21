@@ -65,3 +65,10 @@ preview_bucket_name = "nzill-decisions-preview"
 binding = "DB"
 database_name = "nzill"
 database_id = "a9694479-ce1f-4377-9b99-6c0813b3e074"
+
+# RAG baseline — managed AI Search over the nzill-decisions R2 bucket.
+# Namespace binding: the "nzlii-rag" instance lives in the "nzlii" namespace;
+# resolve it in code via env.AI_SEARCH.get("nzlii-rag").
+[[ai_search_namespaces]]
+binding = "AI_SEARCH"
+namespace = "nzlii"

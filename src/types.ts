@@ -1,4 +1,5 @@
 import type {
+  AiSearchNamespace,
   BrowserRun,
   D1Database,
   DurableObjectNamespace,
@@ -107,6 +108,7 @@ export interface Env {
   readonly R2: R2Bucket;
   readonly DB: D1Database;
   readonly BROWSER: BrowserRun;
+  readonly AI_SEARCH: AiSearchNamespace;
   readonly COURTS: string;
 }
 

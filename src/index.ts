@@ -1,4 +1,5 @@
 import type {
+  AiSearchOptions,
   ExecutionContext,
   ExportedHandler,
   MessageBatch,
@@ -40,6 +41,35 @@ const DATABASES_URL = "https://beta.nzlii.org/databases.html";
 const FETCH_TIMEOUT_MS = 20_000;
 
 const isQueueMessage = Schema.is(QueueMessageSchema);
+
+// ---------------------------------------------------------------------------
+// RAG (AI Search) constants
+// ---------------------------------------------------------------------------
+
+const RAG_INSTANCE = "nzlii-rag";
+const READER_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+
+const GROUNDING_PROMPT =
+  "You are a legal research assistant for New Zealand court decisions (Supreme Court, " +
+  "Court of Appeal, High Court). Answer ONLY from the provided context. Quote relevant " +
+  "passages verbatim and cite each proposition using the decision's neutral citation and " +
+  "paragraph number where available (e.g. 'per [2015] NZSC 142 at [3]'). If the retrieved " +
+  "context does not contain the answer, say so explicitly rather than guessing. Do not rely " +
+  "on prior knowledge of NZ law beyond the provided context.";
+
+// Hybrid dense+keyword retrieval, RRF fusion, reranked. context_expansion pulls neighbouring
+// paragraphs so citations keep their surrounding reasoning. query_rewrite is left off to match
+// the instance config (no rewrite model set); enable it here once configured on the instance.
+const RETRIEVAL_OPTIONS: AiSearchOptions = {
+  retrieval: {
+    retrieval_type: "hybrid",
+    fusion_method: "rrf",
+    max_num_results: 10,
+    match_threshold: 0.4,
+    context_expansion: 1,
+  },
+  reranking: { enabled: true, model: "@cf/baai/bge-reranker-base" },
+};
 
 // ---------------------------------------------------------------------------
 // processCase — core scrape logic for a single queue message
@@ -349,6 +379,47 @@ const handleFetch = async (
       })(),
     );
     return Response.json({ enqueued: cases.length });
+  }
+
+  // GET /ask?q=...  — RAG: hybrid retrieval + rerank + Llama reader over AI Search
+  if (request.method === "GET" && pathname === "/ask") {
+    const q = url.searchParams.get("q");
+    if (q === null || q.trim() === "") {
+      return new Response("Missing q query param", { status: 400 });
+    }
+    try {
+      const res = await env.AI_SEARCH.get(RAG_INSTANCE).chatCompletions({
+        model: READER_MODEL,
+        messages: [
+          { role: "system", content: GROUNDING_PROMPT },
+          { role: "user", content: q },
+        ],
+        ai_search_options: RETRIEVAL_OPTIONS,
+      });
+      const answer = res.choices[0]?.message.content ?? "";
+      return Response.json({ answer, sources: res.chunks });
+    } catch (e) {
+      console.error("AI Search /ask error:", toErrorMessage(e));
+      return new Response("AI Search error", { status: 502 });
+    }
+  }
+
+  // GET /retrieve?q=...  — retrieval only (ranked chunks, no generation) for eval/debugging
+  if (request.method === "GET" && pathname === "/retrieve") {
+    const q = url.searchParams.get("q");
+    if (q === null || q.trim() === "") {
+      return new Response("Missing q query param", { status: 400 });
+    }
+    try {
+      const res = await env.AI_SEARCH.get(RAG_INSTANCE).search({
+        query: q,
+        ai_search_options: RETRIEVAL_OPTIONS,
+      });
+      return Response.json(res);
+    } catch (e) {
+      console.error("AI Search /retrieve error:", toErrorMessage(e));
+      return new Response("AI Search error", { status: 502 });
+    }
   }
 
   return new Response("Not found", { status: 404 });
